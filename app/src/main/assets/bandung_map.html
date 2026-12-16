@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lalampah Bandung Transit Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body, #map { width: 100%; height: 100%; background: #eaf1f8; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; overflow: hidden; }
+    
+    /* Clean Leaflet Attribution & Controls */
+    .leaflet-control-attribution { font-size: 8px !important; background: rgba(255,255,255,0.7) !important; color: #64748b !important; }
+    .leaflet-control-zoom { display: none !important; }
+    
+    /* Custom Halte Marker */
+    .halte-pin {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #0284c7;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+    .halte-pin.selected {
+      border-color: #2563eb;
+      background: #eff6ff;
+      transform: scale(1.35);
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25), 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .halte-pin-inner {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #0284c7;
+    }
+    .halte-pin.selected .halte-pin-inner {
+      background: #2563eb;
+    }
+
+    /* Live Bus Marker */
+    .bus-marker {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 14px;
+      position: relative;
+    }
+    .bus-pulse {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: rgba(37, 99, 235, 0.4);
+      animation: pulseAnim 2s infinite ease-out;
+      pointer-events: none;
+    }
+    @keyframes pulseAnim {
+      0% { transform: scale(1); opacity: 0.8; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+
+    /* Selected Target Pin */
+    .target-pin {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .target-pin svg {
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+    }
+    .target-pulse {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.35);
+      animation: targetPulse 1.5s infinite;
+      z-index: -1;
+    }
+    @keyframes targetPulse {
+      0% { transform: scale(0.8); opacity: 1; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+
+    /* Popup Styling */
+    .leaflet-popup-content-wrapper {
+      border-radius: 14px !important;
+      padding: 4px 6px !important;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18) !important;
+      font-family: inherit;
+    }
+    .leaflet-popup-content {
+      margin: 8px 12px !important;
+      line-height: 1.4 !important;
+    }
+    .popup-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+    .popup-subtitle {
+      font-size: 11px;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+    .popup-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 600;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <script>
+    // Bandung Coordinates: Center at Alun-Alun / Gedung Sate area
+    const BANDUNG_CENTER = [-6.9175, 107.6191];
+    
+    // Initialize Leaflet Map
+    const map = L.map('map', {
+      center: BANDUNG_CENTER,
+      zoom: 14,
+      minZoom: 11,
+      maxZoom: 18,
+      zoomControl: false,
+      attributionControl: true
+    });
+
+    // OpenStreetMap standard tiles (100% clean, no watermark)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      subdomains: ['a', 'b', 'c'],
+      maxZoom: 19
+    }).addTo(map);
+
+    // Stops Data for Bandung Transit
+    const BANDUNG_STOPS = [
+      { id: "s1", name: "Halte Alun-Alun Bandung", type: "Halte Bus", lat: -6.92186, lng: 107.60678, routes: ["TMB-01", "TMP-04D"], address: "Jl. Asia Afrika, Braga" },
+      { id: "s2", name: "Halte Gedung Sate", type: "Landmark & Halte", lat: -6.90248, lng: 107.61868, routes: ["TMB-02", "Angkot"], address: "Jl. Diponegoro No. 22" },
+      { id: "s3", name: "Stasiun Bandung (Pintu Selatan)", type: "Stasiun Kereta", lat: -6.91428, lng: 107.60251, routes: ["KRD-01", "TMB-01", "Angkot"], address: "Jl. Stasiun Barat" },
+      { id: "s4", name: "Terminal Leuwipanjang", type: "Terminal Utama", lat: -6.94639, lng: 107.59379, routes: ["TMB-01", "TMP-04D"], address: "Jl. Soekarno-Hatta" },
+      { id: "s5", name: "Terminal Cicaheum", type: "Terminal Utama", lat: -6.90382, lng: 107.65757, routes: ["TMB-01", "TMB-02"], address: "Jl. Jend. A. Yani" },
+      { id: "s6", name: "Halte Simpang Dago", type: "Halte Bus", lat: -6.88376, lng: 107.61391, routes: ["TMP-04D", "Angkot Dago"], address: "Jl. Ir. H. Juanda" },
+      { id: "s7", name: "Halte Balai Kota Bandung", type: "Halte Bus", lat: -6.91151, lng: 107.60959, routes: ["TMP-04D", "TMB-01"], address: "Jl. Merdeka" },
+      { id: "s8", name: "Halte BIP (Bandung Indah Plaza)", type: "Halte Mall", lat: -6.90823, lng: 107.60993, routes: ["TMP-04D"], address: "Jl. Merdeka No. 56" },
+      { id: "s9", name: "Halte Kosambi", type: "Halte Bus", lat: -6.91924, lng: 107.62061, routes: ["TMB-01"], address: "Jl. Jend. A. Yani" },
+      { id: "s10", name: "Halte Elang Cibeureum", type: "Halte Bus", lat: -6.91375, lng: 107.56731, routes: ["TMB-02"], address: "Jl. Jend. Sudirman" },
+      { id: "s11", name: "ITB Ganesha", type: "Kampus & Halte", lat: -6.89148, lng: 107.61066, routes: ["TMP-04D", "Angkot"], address: "Jl. Ganesha No. 10" },
+      { id: "s12", name: "Ciwalk (Cihampelas Walk)", type: "Pusat Perbelanjaan", lat: -6.89438, lng: 107.60472, routes: ["Angkot Kalapa-Lembang"], address: "Jl. Cihampelas" },
+      { id: "s13", name: "Pasar Baru Trade Center", type: "Pusat Perbelanjaan", lat: -6.91782, lng: 107.60273, routes: ["TMB-01", "Angkot"], address: "Jl. Otto Iskandar Dinata" },
+      { id: "s14", name: "Stasiun Kiaracondong", type: "Stasiun Kereta", lat: -6.93512, lng: 107.64654, routes: ["KRD-01", "Angkot"], address: "Jl. Ibrahim Adjie" },
+      { id: "s15", name: "Halte Cibiru", type: "Halte Bus", lat: -6.92484, lng: 107.71261, routes: ["TMB-01", "TMB-03"], address: "Bundaran Cibiru" }
+    ];
+
+    // Transit Polylines Coordinates (Real Bandung Corridors)
+    const TMB_ROUTE_1 = [
+      [-6.90382, 107.65757], // Cicaheum
+      [-6.91100, 107.64000], // A. Yani
+      [-6.91924, 107.62061], // Kosambi
+      [-6.92186, 107.60678], // Alun-Alun
+      [-6.93500, 107.59900], // BKR / Moh Toha
+      [-6.94639, 107.59379]  // Leuwipanjang
+    ];
+
+    const TMP_ROUTE_4D = [
+      [-6.94639, 107.59379], // Leuwipanjang
+      [-6.92900, 107.60000], // Pasir Kaliki
+      [-6.91151, 107.60959], // Balai Kota
+      [-6.90823, 107.60993], // BIP
+      [-6.89148, 107.61066], // ITB
+      [-6.88376, 107.61391]  // Simpang Dago
+    ];
+
+    const KRD_ROUTE = [
+      [-6.87300, 107.54200], // Cimahi
+      [-6.90200, 107.57500], // Cimindi
+      [-6.91428, 107.60251], // Stasiun Bandung
+      [-6.93512, 107.64654], // Kiaracondong
+      [-6.95500, 107.71000]  // Gedebage
+    ];
+
+    // Layers
+    let tmbLine, tmpLine, krdLine;
+    let halteMarkers = [];
+    let busMarker, targetMarker;
+
+    // Draw Transit Lines
+    function drawTransitLines() {
+      // TMB Koridor 1 (Blue)
+      tmbLine = L.polyline(TMB_ROUTE_1, {
+        color: '#0284c7',
+        weight: 5,
+        opacity: 0.85,
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(map);
+
+      // Teman Bus (Green)
+      tmpLine = L.polyline(TMP_ROUTE_4D, {
+        color: '#10b981',
+        weight: 5,
+        opacity: 0.85,
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(map);
+
+      // KRD Railway (Brown/Charcoal with dash effect)
+      krdLine = L.polyline(KRD_ROUTE, {
+        color: '#78350f',
+        weight: 4,
+        dashArray: '8, 8',
+        opacity: 0.8
+      }).addTo(map);
+    }
+    drawTransitLines();
+
+    // Add Halte Markers
+    function renderHalteMarkers() {
+      BANDUNG_STOPS.forEach(stop => {
+        const icon = L.divIcon({
+          className: 'custom-halte-icon',
+          html: `<div class="halte-pin" id="pin-${stop.id}"><div class="halte-pin-inner"></div></div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+
+        const marker = L.marker([stop.lat, stop.lng], { icon: icon }).addTo(map);
+
+        marker.on('click', () => {
+          selectStop(stop);
+        });
+
+        halteMarkers.push({ stop: stop, marker: marker });
+      });
+    }
+    renderHalteMarkers();
+
+    // Add Moving Live Bus Marker
+    function setupLiveBus() {
+      let step = 0;
+      const totalSteps = 60;
+      const start = TMB_ROUTE_1[3]; // Halte Alun-Alun
+      const end = TMB_ROUTE_1[4];
+
+      const busIcon = L.divIcon({
+        className: 'custom-bus-icon',
+        html: `
+          <div class="bus-marker">
+            <div class="bus-pulse"></div>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 6v6"></path><path d="M16 6v6"></path><path d="M4 12h16"></path>
+              <rect width="16" height="16" x="4" y="3" rx="2"></rect><path d="M6 19v2"></path><path d="M18 19v2"></path>
+            </svg>
+          </div>
+        `,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+
+      busMarker = L.marker(start, { icon: busIcon }).addTo(map);
+
+      setInterval(() => {
+        step = (step + 1) % totalSteps;
+        const ratio = step / totalSteps;
+        const lat = start[0] + (end[0] - start[0]) * ratio;
+        const lng = start[1] + (end[1] - start[1]) * ratio;
+        busMarker.setLatLng([lat, lng]);
+      }, 800);
+    }
+    setupLiveBus();
+
+    // Select Stop handler
+    function selectStop(stop) {
+      // Highlight pin
+      document.querySelectorAll('.halte-pin').forEach(el => el.classList.remove('selected'));
+      const activePin = document.getElementById(`pin-${stop.id}`);
+      if (activePin) activePin.classList.add('selected');
+
+      // Fly to stop
+      map.flyTo([stop.lat, stop.lng], Math.max(map.getZoom(), 15), {
+        animate: true,
+        duration: 0.8
+      });
+
+      // Send to Android Kotlin interface
+      if (window.AndroidInterface && window.AndroidInterface.onMarkerClicked) {
+        window.AndroidInterface.onMarkerClicked(
+          stop.name,
+          stop.type,
+          JSON.stringify(stop.routes),
+          stop.address,
+          stop.lat,
+          stop.lng
+        );
+      }
+    }
+
+    // Exposed API for Kotlin Android View
+    window.flyToLocation = function(lat, lng, zoom, name) {
+      if (targetMarker) {
+        map.removeLayer(targetMarker);
+      }
+
+      const targetIcon = L.divIcon({
+        className: 'custom-target-icon',
+        html: `
+          <div class="target-pin">
+            <div class="target-pulse"></div>
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="#ef4444" stroke="#ffffff" stroke-width="2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+              <circle cx="12" cy="10" r="3" fill="#ffffff"></circle>
+            </svg>
+          </div>
+        `,
+        iconSize: [36, 36],
+        iconAnchor: [18, 34]
+      });
+
+      targetMarker = L.marker([lat, lng], { icon: targetIcon }).addTo(map);
+
+      map.flyTo([lat, lng], zoom || 16, {
+        animate: true,
+        duration: 1.2
+      });
+
+      if (name) {
+        targetMarker.bindPopup(`<b>${name}</b>`).openPopup();
+      }
+    };
+
+    let userMarker = null;
+    window.setUserLocation = function(lat, lng, areaName) {
+      if (userMarker) {
+        userMarker.setLatLng([lat, lng]);
+      } else {
+        const userIcon = L.divIcon({
+          className: 'user-live-icon',
+          html: `
+            <div style="position:relative; width:24px; height:24px;">
+              <div style="position:absolute; width:100%; height:100%; border-radius:50%; background:rgba(2,132,199,0.35); animation:pulseAnim 1.8s infinite;"></div>
+              <div style="position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#0284c7; border:3px solid white; box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>
+            </div>
+          `,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+        userMarker = L.marker([lat, lng], { icon: userIcon }).addTo(map);
+      }
+      if (areaName) {
+        userMarker.bindPopup(`<b>Lokasi Anda:</b><br>${areaName}`).openPopup();
+      }
+      map.flyTo([lat, lng], 16, { animate: true, duration: 1.2 });
+    };
+
+    window.recenterBandung = function() {
+      if (targetMarker) {
+        map.removeLayer(targetMarker);
+        targetMarker = null;
+      }
+      document.querySelectorAll('.halte-pin').forEach(el => el.classList.remove('selected'));
+      map.flyTo(BANDUNG_CENTER, 14, { animate: true, duration: 1 });
+    };
+
+    window.zoomIn = function() {
+      map.zoomIn();
+    };
+
+    window.zoomOut = function() {
+      map.zoomOut();
+    };
+
+    window.focusRoute = function(routeCode) {
+      if (!routeCode) return;
+      const code = routeCode.toUpperCase();
+      try {
+        if (code.includes('TMB-01') || code === 'K1') {
+          map.fitBounds(tmbLine.getBounds(), { padding: [40, 40] });
+        } else if (code.includes('TMP-04') || code.includes('DAGO') || code === 'K3') {
+          map.fitBounds(tmpLine.getBounds(), { padding: [40, 40] });
+        } else if (code.includes('KRD')) {
+          map.fitBounds(krdLine.getBounds(), { padding: [40, 40] });
+        }
+      } catch (e) {
+        console.error("focusRoute error", e);
+      }
+    };
+
+    // Notify Android map is ready
+    window.onload = function() {
+      if (window.AndroidInterface && window.AndroidInterface.onMapReady) {
+        window.AndroidInterface.onMapReady();
+      }
+    };
+  </script>
+</body>
+</html>

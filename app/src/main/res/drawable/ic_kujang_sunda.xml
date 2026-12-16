@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Siluet Senjata Khas Sunda Jawa Barat: Kujang Pasundan -->
+    <path
+        android:fillColor="#0D9488"
+        android:pathData="M14.5,2 C13.2,3.5 12.2,5.5 12,8 C11.8,9.8 12.3,11.2 13,12 C13.8,12.9 14.5,14 14.2,15.5 C13.8,17.2 12.5,18.5 11,19 C10.2,19.3 9.8,20 10,21 C10.2,21.8 11,22.2 12,22 C14.5,21.5 16.5,19.5 17,17 C17.4,14.8 16.6,13.2 15.6,12 C14.8,11 14.5,9.8 14.8,8.2 C15.2,6.2 16.2,4.2 17.5,3 C16.5,2.3 15.4,2 14.5,2 Z"/>
+    <path
+        android:fillColor="#0D9488"
+        android:pathData="M10.5,6.5 C9.2,7.5 8.5,9 8.2,10.8 C7.8,13 8.5,15 9.8,16.5 C9.2,16.2 8.5,15.5 8,14.5 C7.2,13 7,11.2 7.5,9.5 C8.1,7.2 9.5,5.5 11,4.5 C10.8,5.2 10.6,5.9 10.5,6.5 Z"/>
+    <!-- Tiga Mata Kujang (3 titik lubang sakral Kujang Sunda) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M14.2,6.8 A0.9,0.9 0 1,0 14.2,8.6 A0.9,0.9 0 1,0 14.2,6.8 Z"/>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13.8,9.5 A0.8,0.8 0 1,0 13.8,11.1 A0.8,0.8 0 1,0 13.8,9.5 Z"/>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M14.2,12.2 A0.75,0.75 0 1,0 14.2,13.7 A0.75,0.75 0 1,0 14.2,12.2 Z"/>
+</vector>
