@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/src/main/res/drawable/logo_lalampah_horizontal.png" alt="Logo Lalampah" width="320" />
+  <img src="app/src/main/res/drawable/logo_lalampah_horizontal.png" alt="Logo Lalampah" width="520" />
 </p>
 
 # \uD83C\uDFDE\uFE0F Lalampah - Modern Android Kotlin Starter Project
