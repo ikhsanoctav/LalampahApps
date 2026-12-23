@@ -937,7 +937,7 @@ fun LoginScreen(
                     } else if (regPassword.length < 6) {
                         regError = "Kata sandi minimal 6 karakter"
                     } else {
-                        // Daftarkan akun baru dengan enkripsi SHA-256 & Salt
+                        // Daftarkan akun baru dengan enkripsi Argon2id & Salt
                         SecurityAuthManager.registerOrUpdateUser(context, cleanEmail, regPassword)
                         AuthSessionManager.saveLoginSession(context, cleanEmail)
                         UserProfileRepository.onUserLogin(cleanEmail, context)

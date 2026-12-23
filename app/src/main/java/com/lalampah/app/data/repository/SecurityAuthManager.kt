@@ -6,7 +6,11 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import org.bouncycastle.crypto.generators.Argon2BytesGenerator
+import org.bouncycastle.crypto.params.Argon2Parameters
+import org.bouncycastle.util.encoders.Base64
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.UUID
 
 enum class PasswordStrength(val label: String, val score: Int, val colorHex: Long) {
@@ -34,6 +38,14 @@ object SecurityAuthManager {
 
     private const val MAX_FAILED_ATTEMPTS = 5
     private const val LOCKOUT_DURATION_MS = 30_000L // 30 detik cooldown
+
+    // Parameter Argon2id selaras dengan backend Laravel Lalampah-Web
+    private const val ARGON2_MEMORY_KB = 65536
+    private const val ARGON2_ITERATIONS = 4
+    private const val ARGON2_PARALLELISM = 1
+    private const val ARGON2_SALT_BYTES = 16
+    private const val ARGON2_HASH_BYTES = 32
+    private const val ARGON2_PREFIX = "\$argon2id\$"
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_SECURITY, Context.MODE_PRIVATE)
@@ -78,9 +90,88 @@ object SecurityAuthManager {
     }
 
     /**
-     * Hashing kata sandi menggunakan SHA-256 dengan Salt kriptografis unik
+     * Hashing kata sandi menggunakan Argon2id (PHC format) dengan salt acak kriptografis 16 byte.
      */
-    fun hashPassword(password: String, salt: String): String {
+    fun hashPassword(password: String): String {
+        val salt = ByteArray(ARGON2_SALT_BYTES).also { SecureRandom().nextBytes(it) }
+        return generateArgon2idPhc(password, salt, ARGON2_MEMORY_KB, ARGON2_ITERATIONS, ARGON2_PARALLELISM)
+    }
+
+    /**
+     * Menghasilkan string PHC Argon2id: $argon2id$v=19$m=...,t=...,p=...$<salt_b64>$<hash_b64>
+     */
+    private fun generateArgon2idPhc(
+        password: String,
+        salt: ByteArray,
+        memoryKb: Int,
+        iterations: Int,
+        parallelism: Int,
+        hashLength: Int = ARGON2_HASH_BYTES
+    ): String {
+        val params = Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
+            .withVersion(Argon2Parameters.ARGON2_VERSION_13)
+            .withSalt(salt)
+            .withMemoryAsKB(memoryKb)
+            .withIterations(iterations)
+            .withParallelism(parallelism)
+            .build()
+
+        val generator = Argon2BytesGenerator()
+        generator.init(params)
+        val hash = ByteArray(hashLength)
+        generator.generateBytes(password.toByteArray(Charsets.UTF_8), hash)
+
+        val saltB64 = Base64.toBase64String(salt).trimEnd('=')
+        val hashB64 = Base64.toBase64String(hash).trimEnd('=')
+        return "\$argon2id\$v=19\$m=$memoryKb,t=$iterations,p=$parallelism\$$saltB64\$$hashB64"
+    }
+
+    /**
+     * Verifikasi hash Argon2id (PHC format) secara constant-time.
+     */
+    fun verifyArgon2id(password: String, storedPhc: String): Boolean {
+        val parts = storedPhc.split("$")
+        // Format: ["", "argon2id", "v=19", "m=...,t=...,p=...", "<salt>", "<hash>"]
+        if (parts.size != 6 || parts[1] != "argon2id") return false
+
+        val paramMap = parts[3].split(",").mapNotNull { entry ->
+            val kv = entry.split("=")
+            if (kv.size == 2) kv[0] to kv[1].toIntOrNull() else null
+        }.toMap()
+
+        val memoryKb = paramMap["m"] ?: return false
+        val iterations = paramMap["t"] ?: return false
+        val parallelism = paramMap["p"] ?: return false
+
+        return try {
+            val salt = Base64.decode(padBase64(parts[4]))
+            val expectedHash = Base64.decode(padBase64(parts[5]))
+            val recomputedPhc = generateArgon2idPhc(
+                password = password,
+                salt = salt,
+                memoryKb = memoryKb,
+                iterations = iterations,
+                parallelism = parallelism,
+                hashLength = expectedHash.size
+            )
+            MessageDigest.isEqual(
+                recomputedPhc.toByteArray(Charsets.UTF_8),
+                storedPhc.toByteArray(Charsets.UTF_8)
+            )
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun padBase64(value: String): String {
+        val rem = value.length % 4
+        return if (rem == 0) value else value + "=".repeat(4 - rem)
+    }
+
+    /**
+     * Hashing legacy SHA-256 (hanya untuk verifikasi & migrasi otomatis akun lama ke Argon2id).
+     */
+    private fun hashLegacySha256(password: String, salt: String): String {
         val md = MessageDigest.getInstance("SHA-256")
         val combined = "$salt:$password"
         val digest = md.digest(combined.toByteArray(Charsets.UTF_8))
@@ -88,18 +179,17 @@ object SecurityAuthManager {
     }
 
     /**
-     * Mendaftarkan atau memperbarui kata sandi akun dengan salt & hash baru
+     * Mendaftarkan atau memperbarui kata sandi akun dengan hash Argon2id baru
      */
-    fun registerOrUpdateUser(context: Context, email: String, plainPassword: String):Boolean {
+    fun registerOrUpdateUser(context: Context, email: String, plainPassword: String): Boolean {
         val cleanEmail = email.trim().lowercase()
         if (cleanEmail.isEmpty() || plainPassword.isEmpty()) return false
 
         val prefs = getPrefs(context)
-        val salt = UUID.randomUUID().toString()
-        val hashedPassword = hashPassword(plainPassword, salt)
+        val hashedPassword = hashPassword(plainPassword)
 
         prefs.edit()
-            .putString("$KEY_SALT_PREFIX$cleanEmail", salt)
+            .remove("$KEY_SALT_PREFIX$cleanEmail")
             .putString("$KEY_HASH_PREFIX$cleanEmail", hashedPassword)
             .apply()
         return true
@@ -158,18 +248,33 @@ object SecurityAuthManager {
         }
 
         val prefs = getPrefs(context)
-        val salt = prefs.getString("$KEY_SALT_PREFIX$cleanEmail", null)
+        val legacySalt = prefs.getString("$KEY_SALT_PREFIX$cleanEmail", null)
         val storedHash = prefs.getString("$KEY_HASH_PREFIX$cleanEmail", null)
 
         // 2. Cek apakah email terdaftar
-        if (salt == null || storedHash == null) {
+        if (storedHash == null) {
             return AuthResult.Error("Akun belum terdaftar. Gunakan tombol Akun Demo di atas atau daftar baru.")
         }
 
-        // 3. Verifikasi Hash Password
-        val inputHash = hashPassword(plainPassword, salt)
-        if (inputHash == storedHash) {
-            // Berhasil login
+        // 3. Verifikasi Hash Password (Argon2id atau migrasi otomatis dari legacy SHA-256)
+        val isArgon2id = storedHash.startsWith(ARGON2_PREFIX)
+        val isValid = if (isArgon2id) {
+            verifyArgon2id(plainPassword, storedHash)
+        } else if (legacySalt != null) {
+            val legacyHash = hashLegacySha256(plainPassword, legacySalt)
+            MessageDigest.isEqual(
+                legacyHash.toByteArray(Charsets.UTF_8),
+                storedHash.toByteArray(Charsets.UTF_8)
+            )
+        } else {
+            false
+        }
+
+        if (isValid) {
+            if (!isArgon2id) {
+                // Upgrade otomatis akun legacy SHA-256 ke Argon2id
+                registerOrUpdateUser(context, cleanEmail, plainPassword)
+            }
             onLoginSuccess(context, cleanEmail)
             return AuthResult.Success(cleanEmail)
         }

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="app/src/main/res/drawable/logo_lalampah_horizontal.png" alt="Logo Lalampah" width="320" />
+</p>
+
 # \uD83C\uDFDE\uFE0F Lalampah - Modern Android Kotlin Starter Project
 
 **Lalampah** adalah project starter aplikasi Android modern berbasis **Kotlin** dan **Jetpack Compose** (Material 3) yang dibangun dengan standar **Clean Architecture** (MVVM).

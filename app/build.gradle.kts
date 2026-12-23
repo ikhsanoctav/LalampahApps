@@ -76,6 +76,9 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
+    // Argon2id Password Hashing (selaras dengan backend Lalampah-Web)
+    implementation("org.bouncycastle:bcprov-jdk18on:1.80")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
