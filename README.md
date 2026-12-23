@@ -31,28 +31,87 @@
 
 ---
 
-## ✨ Fitur Utama
+## 🔄 Alur Kerja dalam Ekosistem
 
-- **Pelacakan Bus Real-Time & Peta Bandung (`MainTrackingScreen`, `bandung_map.html`)**
-  - Memantau posisi armada aktif, jalur koridor, serta titik halte secara langsung.
-  - Pencarian rute & halte asal-tujuan (`SearchTripScreen`, `RuteScreen`, `DetailRuteScreen`).
-- **Pembayaran Onboard QRIS & Tiket Digital (`QrisScannerScreen`, `DigitalTicketScreen`, `PaymentMethodScreen`)**
-  - Pemindaian QR Code dinamis yang tampil pada layar Head Unit kabin bus (`LalampahUI`) menggunakan CameraX + ML Kit.
-  - Tiket digital aktif dengan masa berlaku 2 jam (integrasi transit bebas biaya) serta riwayat perjalanan & transaksi (`TripHistoryScreen`, `TransactionDetailScreen`).
-- **Keamanan Akun & Biometrik (`LoginScreen`, `BiometricUnlockScreen`, `SecurityAuthManager`)**
-  - Login multi-metode (Email/NIP/User ID & Google Sign-In), verifikasi sidik jari (`androidx.biometric`), proteksi *brute-force lockout*, dan hashing password **Argon2id** (`m=65536, t=4, p=1` via BouncyCastle) yang selaras dengan backend `Lalampah-Web`.
-- **Warta & Notifikasi Dishub (`NewsScreen`, `DetailNewsScreen`, `NotificationScreen`)**
-  - Informasi rute baru, jadwal operasional, tarif terintegrasi, dan pengumuman resmi Dishub Kota Bandung.
+1. **Sinkronisasi Data Transit:** Aplikasi mengambil daftar koridor, halte, posisi bus real-time, berita Dishub, dan status tiket dari REST API **Lalampah-Web** (`/api/v1/`).
+2. **Perencanaan & Pelacakan Perjalanan:** Penumpang mencari rute asal–tujuan, melihat estimasi kedatangan bus terdekat, dan memantau posisi armada di peta Bandung interaktif.
+3. **Pembayaran Onboard QRIS:** Saat naik ke dalam bus, penumpang memindai QR Code dinamis yang tampil di layar kabin **LalampahUI** menggunakan kamera aplikasi.
+4. **Konfirmasi Instan:** Backend memvalidasi pembayaran, menerbitkan tiket digital aktif (berlaku integrasi transit 2 jam bebas biaya), dan mengirim notifikasi ke layar kabin **LalampahUI** serta dashboard pengemudi/operator di **Lalampah-Web**.
+
+---
+
+## ✨ Fitur Utama Aplikasi Penumpang
+
+### 1. Pelacakan Bus Real-Time & Peta Bandung (`MainTrackingScreen`, `InteractiveTransitMap`)
+- Menampilkan pergerakan posisi armada bus aktif (TMB, TMP, DAMRI) secara langsung di peta interaktif (`bandung_map.html`).
+- Informasi jalur koridor berwarna, daftar halte pemberhentian, dan kapasitas kursi bus.
+- Pencarian perjalanan berdasarkan halte asal & tujuan (`SearchTripScreen`, `RuteScreen`, `DetailRuteScreen`).
+
+### 2. Pembayaran Onboard QRIS & Tiket Digital (`QrisScannerScreen`, `DigitalTicketScreen`, `PaymentMethodScreen`)
+- Pemindaian QR Code bus secara cepat menggunakan **CameraX** dan **Google ML Kit Barcode Scanning** (lengkap dengan kontrol lampu *torch*).
+- Tiket digital aktif (`ActiveTicketDrawer`, `DigitalTicketScreen`) dengan kode tiket resmi, status aktif, dan informasi masa berlaku **Transit 2 Jam Bebas Biaya**.
+- Riwayat perjalanan dan rincian transaksi (`TripHistoryScreen`, `TransactionDetailScreen`).
+
+### 3. Keamanan Akun & Autentikasi (`LoginScreen`, `BiometricUnlockScreen`, `SecurityAuthManager`)
+- Mendukung login dengan **Email / NIP / User ID**, **Google Sign-In**, serta pembukaan kunci cepat menggunakan **Biometrik / Sidik Jari** (`androidx.biometric`).
+- Proteksi *brute-force lockout* (pembatasan percobaan gagal login + hitung mundur).
+- Penyimpanan hash kata sandi menggunakan **Argon2id** (`m=65536, t=4, p=1` melalui BouncyCastle) dengan *salt* acak kriptografis 16-byte yang selaras dengan backend **Lalampah-Web** (serta migrasi otomatis dari hash lama saat login).
+
+### 4. Warta, Notifikasi & Profil (`NewsScreen`, `NotificationScreen`, `ProfileScreen`, `EditProfileScreen`)
+- Berita resmi dan pengumuman operasional dari Dishub Kota Bandung (`NewsScreen`, `DetailNewsScreen`).
+- Pusat notifikasi perjalanan & transaksi (`NotificationScreen`).
+- Manajemen profil penumpang (`ProfileScreen`, `EditProfileScreen`) yang tersinkronisasi ke server.
+
+---
+
+## 📂 Struktur Direktori
+
+```text
+Lalampah/
+├── app/
+│   ├── src/
+│   │   ├── main/
+│   │   │   ├── AndroidManifest.xml
+│   │   │   ├── assets/
+│   │   │   │   └── bandung_map.html             # Peta interaktif Bandung Raya
+│   │   │   ├── java/com/lalampah/app/
+│   │   │   │   ├── LalampahApp.kt               # Application entrypoint
+│   │   │   │   ├── MainActivity.kt              # Single-Activity Compose host
+│   │   │   │   ├── data/
+│   │   │   │   │   ├── api/                     # Retrofit client, endpoint & sync repo
+│   │   │   │   │   ├── location/                # Helper lokasi GPS pengguna
+│   │   │   │   │   ├── model/                   # Model berita, notifikasi, & rute
+│   │   │   │   │   └── repository/              # AuthSessionManager, SecurityAuthManager (Argon2id), dll.
+│   │   │   │   ├── domain/                      # Entities, Repository interface, & UseCases
+│   │   │   │   ├── ui/
+│   │   │   │   │   ├── components/              # ActiveTicketDrawer, BatikOrnaments, QRISDialog, Map, dll.
+│   │   │   │   │   ├── navigation/              # AppNavigation & Screen routes
+│   │   │   │   │   ├── screens/                 # Splash, Onboarding, Login, Home, Rute, Scanner, Tiket, Profil
+│   │   │   │   │   └── theme/                   # Color.kt, Theme.kt, Type.kt (Brand Lalampah)
+│   │   │   └── res/                             # Drawable Batik Megamendung, logo, & resource XML
+│   │   └── test/                                # Unit Tests (UseCase & SecurityAuthManagerTest)
+│   └── build.gradle.kts
+├── gradle/libs.versions.toml                    # Version Catalog dependensi
+└── gradlew / gradlew.bat
+```
+
+---
+
+## 🌐 Integrasi REST API (`LalampahApiService`)
+
+Aplikasi terhubung ke backend **Lalampah-Web** (`/api/v1/`) dengan endpoint utama:
+- **Autentikasi:** `POST auth/login`, `POST auth/google`, `POST auth/register`, `GET/PUT auth/profile`, `POST auth/logout`
+- **Data Transit Publik:** `GET routes`, `GET routes/{code}`, `GET buses/live`, `GET buses`
 
 ---
 
 ## 🛠️ Teknologi yang Digunakan
 
-- **Bahasa & UI**: Kotlin, Jetpack Compose (Material 3), Navigation Compose
-- **Kamera & QR Scanner**: AndroidX CameraX, Google ML Kit Barcode Scanning
-- **Networking**: Retrofit 2, OkHttp Logging Interceptor, Gson
-- **Keamanan**: AndroidX Biometric, BouncyCastle (`Argon2id`)
-- **Media & Gambar**: Coil Compose
+- **Bahasa & UI:** Kotlin 2.2, Jetpack Compose (Material 3), Navigation Compose
+- **Kamera & QR Scanner:** AndroidX CameraX 1.4, Google ML Kit Barcode Scanning
+- **Networking:** Retrofit 2.11, OkHttp Logging Interceptor, Gson
+- **Keamanan:** AndroidX Biometric, BouncyCastle (`Argon2id`)
+- **Media & Gambar:** Coil Compose
 
 ---
 
@@ -61,13 +120,13 @@
 ### 1. Melalui Android Studio (Direkomendasikan)
 1. Buka **Android Studio** → **Open** → arahkan ke folder `Lalampah`.
 2. Tunggu hingga proses **Gradle Sync** selesai.
-3. Pastikan backend `Lalampah-Web` sudah berjalan (default mengarah ke `http://10.0.2.2:8000/api/v1/` untuk emulator, atau sesuaikan base URL di `LalampahApiConfig.kt` untuk perangkat fisik).
+3. Pastikan backend **Lalampah-Web** sudah berjalan (default untuk emulator mengarah ke `http://10.0.2.2:8000/api/v1/`; untuk perangkat fisik, sesuaikan base URL di `LalampahApiConfig.kt`).
 4. Pilih emulator atau perangkat Android fisik, lalu klik **Run** (`Shift + F10`).
 
 ### 2. Melalui Terminal / Command Line
 
 ```powershell
-# Jalankan Unit Test
+# Jalankan Unit Test (termasuk verifikasi Argon2id)
 .\gradlew.bat testDebugUnitTest
 
 # Build Debug APK
