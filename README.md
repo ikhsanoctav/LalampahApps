@@ -6,6 +6,9 @@
 
 **Lalampah** adalah project starter aplikasi Android modern berbasis **Kotlin** dan **Jetpack Compose** (Material 3) yang dibangun dengan standar **Clean Architecture** (MVVM).
 
+> [!NOTE]
+> **Status Prototipe:** Sistem ini masih merupakan prototipe. Jika Anda tertarik untuk pengembangan lebih lanjut, kolaborasi, atau implementasi, silakan hubungi melalui Instagram [@ikhsanoctav](https://instagram.com/ikhsanoctav).
+
 ---
 
 ## \uD83D\uDE80 Fitur & Keunggulan
